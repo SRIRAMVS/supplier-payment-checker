@@ -5,7 +5,7 @@ Sathyabama Institute of Science and Technology · [LinkedIn](https://www.linkedi
 
 How much has a company owed its suppliers for a year or more? This Python app reads a scanned trade payables table, checks the totals and shows the calculation in rupees beside the original page.
 
-[See a calculation](docs/demo.png) · [See a failed check](docs/review.png) · [Open the sample PDF](samples/supplier-dues.pdf) · [Run locally](#run-locally) · [Explore the tests](tests/test_checker.py)
+[Try the total check in your browser](https://sriramvs.github.io/SRIRAMVS/#supplier) · [See a calculation](docs/demo.png) · [See a failed check](docs/review.png) · [Open the sample PDF](samples/supplier-dues.pdf) · [Run locally](#run-locally) · [Explore the tests](tests/test_checker.py)
 
 ## A worked example
 
