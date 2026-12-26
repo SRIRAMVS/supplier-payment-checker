@@ -1,12 +1,62 @@
 # AI Supplier Payment Checker
 
-How much did a company owe suppliers for more than one year? This Streamlit app reads a scanned trade payables table, checks the printed totals and shows the rupee calculation next to the source page. It runs locally with Python and Tesseract. A second, optional extraction uses a language model.
+**Sriram Elumalai** · B.E. Computer Science and Engineering, Class of 2027  
+Sathyabama Institute of Science and Technology · [LinkedIn](https://www.linkedin.com/in/sriram0411/) · [GitHub](https://github.com/SRIRAMVS)
 
-![Side-by-side payment calculation and fictional scanned source](docs/demo.png)
+How much has a company owed its suppliers for a year or more? This Python app reads a scanned trade payables table, checks the totals and shows the calculation in rupees beside the original page.
 
-## Try it locally
+[See a calculation](docs/demo.png) · [See a failed check](docs/review.png) · [Open the sample PDF](samples/supplier-dues.pdf) · [Run locally](#run-locally) · [Explore the tests](tests/test_checker.py)
 
-Use Python 3.12 and Tesseract with English data. On Windows, install Tesseract OCR, then double-click **Run on Windows.bat** after extracting the ZIP. The launcher creates a local Python environment and installs the dependencies. Alternatively, run the commands below from the project folder in PowerShell.
+## A worked example
+
+In this fictional filing, the company owes **₹16,50,000** in the three oldest groups in March 2025, up from **₹1,34,000** in March 2024. The small heading “Amounts in lakhs” changes how every number on the page should be read.
+
+![The app shows both reporting dates, rupee figures and calculations alongside the scanned supplier table.](docs/demo.png)
+
+| Time outstanding | 31 Mar 2024 (lakhs) | 31 Mar 2025 (lakhs) |
+| --- | ---: | ---: |
+| 1 to 2 years | 0.94 | 15.05 |
+| 2 to 3 years | 0.30 | 1.20 |
+| More than 3 years | 0.10 | 0.25 |
+| **Total in rupees** | **₹1,34,000** | **₹16,50,000** |
+
+For 2025, the app checks that all four rows add up to the printed total of 36.50 lakhs. It then excludes the 20.00 lakhs outstanding for less than a year and converts the remaining amount into rupees.
+
+```text
+(15.05 + 1.20 + 0.25) × 1,00,000 = ₹16,50,000
+```
+
+**What happens if the scan says 36.51?** The figures differ by ₹1,000. The app identifies the affected date, withholds the answer and keeps the source visible for review.
+
+<details>
+<summary>View the mismatch in the running app</summary>
+
+![Review required for March 2025 because the four rows add to 36.50 and the source total reads 36.51.](docs/review.png)
+
+</details>
+
+## How it works
+
+| Step | Implementation | Why it matters |
+| --- | --- | --- |
+| Read a page | [PyMuPDF and Tesseract OCR](checker.py) render and read the selected page locally. | The source can be a scan without searchable text. |
+| Identify the columns | Python pairs each column with its reporting date before sorting. | Reversing the year columns preserves the correct amounts. |
+| Check the numbers | Python's `Decimal` checks both totals and converts rupees, thousands, lakhs or crores. | A missing unit or mismatched total triggers manual review. |
+| Cross-check with AI | An optional LLM extracts the unit, both dates and ten figures as JSON from the OCR text. | A disagreement hides the answer until the user explicitly returns to the local check. |
+| Show the evidence | [Streamlit](app.py) displays the scan, OCR text and arithmetic together. | A reviewer can trace a number back to the source. |
+
+The local calculation works without a model or API key. Both extraction methods share the OCR output, so an error in that text can affect both.
+
+## Run locally
+
+Use **Python 3.12** and **Tesseract OCR with English language data**. [Download the source ZIP](https://github.com/SRIRAMVS/supplier-payment-checker/archive/refs/heads/main.zip) and extract it, or clone the repository.
+
+```bash
+git clone https://github.com/SRIRAMVS/supplier-payment-checker.git
+cd supplier-payment-checker
+```
+
+**Windows** · Install [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) and double-click **Run on Windows.bat**. The launcher creates a Python environment and installs the packages. Alternatively, use PowerShell in the project folder.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -14,7 +64,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python -m streamlit run app.py
 ```
 
-If Tesseract is outside PATH and the default Windows folder, set `TESSERACT_CMD` to its full executable path before starting Streamlit. On Ubuntu install `tesseract-ocr` and `tesseract-ocr-eng`. On macOS use `brew install tesseract`. Then run these commands on Linux or macOS.
+If Windows cannot find Tesseract, set `TESSERACT_CMD` to the full path of `tesseract.exe`.
+
+**Linux or macOS** · Install `tesseract-ocr` and `tesseract-ocr-eng` on Ubuntu, or run `brew install tesseract` on macOS.
 
 ```bash
 python3 -m venv .venv
@@ -23,37 +75,43 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Open http://localhost:8501. The first example works without an API key. Select a different case or upload a PDF up to 15 MB and pick the relevant page.
+Open [localhost:8501](http://localhost:8501). Start with **Example · Lakhs**, switch to **Incorrect total**, then try **Upload PDF** with a supported file up to 15 MB.
 
-## Check the examples by hand
+## Test coverage
 
-The five PDFs in `samples/` are fictional, image-only test cases. Run `python samples/generate.py` to regenerate them.
+**9 automated tests passed** with Python 3.12 and Tesseract 5.5 on Linux. The [test suite](tests/test_checker.py) runs real OCR on the five fictional scans below. It also checks other units, ambiguous inputs, invalid files and simulated model responses. A live model call remains unverified.
 
-| Sample | Expected result |
+| Test document | Expected behaviour |
 | --- | --- |
-| supplier-dues.pdf | 2024 ₹1,34,000 and 2025 ₹16,50,000 |
-| reversed-crores.pdf | 2024 ₹1,34,00,000 and 2025 ₹16,50,00,000 despite the reversed columns |
-| incorrect-total.pdf | Review the printed total for 2025 |
-| missing-unit.pdf | Review the missing unit |
-| missing-heading.pdf | Review the missing reporting dates |
+| [Standard schedule](samples/supplier-dues.pdf) | Show ₹1,34,000 for 2024 and ₹16,50,000 for 2025. |
+| [Reversed dates in crores](samples/reversed-crores.pdf) | Show ₹1,34,00,000 for 2024 and ₹16,50,00,000 for 2025. |
+| [Incorrect total](samples/incorrect-total.pdf) | Flag the March 2025 discrepancy. |
+| [Missing unit](samples/missing-unit.pdf) | Withhold the result because the scale is unknown. |
+| [Missing dates](samples/missing-heading.pdf) | Withhold the result because the columns cannot be dated. |
 
-For March 2025 the four rows sum to 36.50 lakhs. Exclude the 20.00 lakhs under one year. The remaining three rows give (15.05 + 1.20 + 0.25) × 100,000 = **₹16,50,000**. The schedule groups one to two years together, so the exact one-year boundary cannot be separated. These are outstanding amounts. Payment terms and contractual overdue status cannot be inferred from these buckets alone.
+Run the following command in the activated environment. On Windows, replace `python` with `.\.venv\Scripts\python`. To recreate the sample scans, run [the generator](samples/generate.py) with Python.
 
-## Design
+```bash
+python -m unittest discover -s tests -v
+```
 
-1. PyMuPDF renders the selected page. Tesseract reads it locally as an image.
-2. The parser identifies the unit, the reporting dates and five labelled rows. It associates each amount with its column date before sorting.
-3. Python Decimal arithmetic compares each printed total to its four rows. Missing or ambiguous evidence triggers review.
-4. The optional AI check extracts the dates, unit and all ten values from the same OCR text. A disagreement hides the result until the user explicitly returns to local mode.
+<details>
+<summary>Configure the optional AI check</summary>
 
-### Optional model setup
+Set these environment variables before starting Streamlit.
 
-Supply `LLM_API_KEY` in the environment before running the app. The default endpoint is https://api.openai.com/v1 with model `gpt-4o-mini`. Override `LLM_BASE_URL` and `LLM_MODEL` for a compatible Chat Completions endpoint supporting JSON mode. For a local server use a URL such as http://127.0.0.1:11434/v1 with your installed model name. Keep keys outside the repository.
+| Variable | Purpose |
+| --- | --- |
+| `LLM_API_KEY` | API key for the hosted model. Keep it outside the repository. |
+| `LLM_BASE_URL` | Defaults to `https://api.openai.com/v1`. A compatible local endpoint such as `http://127.0.0.1:11434/v1` can run without a key. |
+| `LLM_MODEL` | Defaults to `gpt-4o-mini`. For a local server, supply the installed model name. |
 
-Open **Optional AI cross-check** and click **Check with model**. Only this action sends OCR text to the configured model, which may charge for usage. Use the fictional samples first. Do not send private documents without authorization. Both checks share the same OCR text and can miss the same recognition error.
+The endpoint must support Chat Completions with JSON output. In **Optional AI cross-check**, select **Check with model** to send the selected page's OCR text to the configured provider. Hosted calls may incur charges. Try the sample first and only share documents you have permission to send.
 
-### Testing and limits
+</details>
 
-From the activated virtual environment run `python -m unittest discover -s tests -v`. On Windows use `.\.venv\Scripts\python -m unittest discover -s tests -v`. Tests exercise actual OCR on all five examples. Model responses are mocked for reproducible agreement, mismatch and malformed-output tests. Verify the optional integration with a live model separately.
+## Scope and limits
 
-This prototype supports a single English schedule with two full dates on one line, explicit units, nonnegative amounts, four ageing rows and a total. It expects the layout shown in the examples. Multiple categories, multi-page tables, poor scans, rotated pages, dashes for zero and rounded totals may require manual review. Always compare the figures with the scan. Matching totals alone cannot establish accuracy.
+This prototype expects a single English table on the selected page with two dates on one line, an explicit unit, four ageing rows, nonnegative amounts and a printed total. Complex multi-page schedules, rotated scans, rounded totals and dashes for zero may need manual review.
+
+The one-to-two-year group includes the one-year boundary. A filing shows how long amounts have been outstanding. Establishing whether a payment was late also requires the supplier's payment terms.
